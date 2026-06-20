@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>안녕, 저는 Claude예요</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ground:      #F4EFFB;
+      --ground-dark: #130729;
+      --text:        #1A0A3D;
+      --text-muted:  #7B6BA8;
+      --accent:      #FF5757;
+      --violet:      #7C4DFF;
+      --bubble-user: #EDE8FF;
+      --bubble-ai:   #FFFFFF;
+      --font-display: 'Georgia', 'Times New Roman', serif;
+      --font-body:    system-ui, -apple-system, 'Segoe UI', sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--ground);
+      color: var(--text);
+      font-family: var(--font-body);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ── NAV ─────────────────────────────────────────── */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(244, 239, 251, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(124, 77, 255, 0.1);
+    }
+
+    .nav-logo {
+      font-family: var(--font-display);
+      font-size: 1.4rem;
+      font-weight: bold;
+      color: var(--violet);
+      letter-spacing: -0.02em;
+    }
+
+    .nav-cta {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 0.55rem 1.4rem;
+      border-radius: 100px;
+      font-family: var(--font-body);
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.18s, box-shadow 0.18s;
+      display: inline-block;
+    }
+
+    .nav-cta:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(255,87,87,0.35); }
+    .nav-cta:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+    /* ── HERO ────────────────────────────────────────── */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 7rem 1.5rem 4rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #heroBg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 1;
+      max-width: 580px;
+      width: 100%;
+    }
+
+    .eyebrow {
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 0.8rem;
+    }
+
+    .hero-headline {
+      font-family: var(--font-display);
+      font-size: clamp(2.6rem, 6.5vw, 4.2rem);
+      line-height: 1.12;
+      color: var(--text);
+      margin-bottom: 2.4rem;
+      letter-spacing: -0.025em;
+    }
+
+    .hero-headline em {
+      font-style: italic;
+      color: var(--violet);
+    }
+
+    /* ── CHAT BUBBLES ────────────────────────────────── */
+    .chat-wrap { display: flex; flex-direction: column; gap: 0.75rem; }
+
+    .bubble-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 0.5rem;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.38s ease, transform 0.38s ease;
+    }
+
+    .bubble-row.show { opacity: 1; transform: none; }
+    .bubble-row.is-user { flex-direction: row-reverse; }
+
+    .avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .bubble-row.is-claude .avatar { background: var(--violet); color: #fff; }
+    .bubble-row.is-user  .avatar { background: var(--accent);  color: #fff; }
+
+    .bubble {
+      max-width: 78%;
+      padding: 0.72rem 1.05rem;
+      border-radius: 18px;
+      font-size: 0.93rem;
+      line-height: 1.52;
+      box-shadow: 0 2px 10px rgba(26,10,61,0.07);
+    }
+
+    .bubble-row.is-claude .bubble {
+      background: var(--bubble-ai);
+      border-bottom-left-radius: 4px;
+      color: var(--text);
+    }
+
+    .bubble-row.is-user .bubble {
+      background: var(--violet);
+      border-bottom-right-radius: 4px;
+      color: #fff;
+    }
+
+    /* typing indicator */
+    .typing-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 0.5rem;
+    }
+
+    .typing-indicator {
+      display: flex;
+      gap: 4px;
+      padding: 0.8rem 1.05rem;
+      background: var(--bubble-ai);
+      border-radius: 18px;
+      border-bottom-left-radius: 4px;
+      box-shadow: 0 2px 10px rgba(26,10,61,0.07);
+    }
+
+    .typing-dot {
+      width: 7px; height: 7px;
+      background: var(--text-muted);
+      border-radius: 50%;
+      animation: tdot 1.2s ease infinite;
+    }
+
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes tdot {
+      0%,60%,100% { transform: translateY(0); opacity: 0.4; }
+      30%          { transform: translateY(-5px); opacity: 1; }
+    }
+
+    /* ── CAPABILITIES ────────────────────────────────── */
+    .dark-section {
+      background: var(--ground-dark);
+      padding: 5.5rem 1.5rem;
+    }
+
+    .section-inner { max-width: 900px; margin: 0 auto; }
+
+    .section-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #C4B5FD;
+      margin-bottom: 0.9rem;
+    }
+
+    .section-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.8rem, 4vw, 2.8rem);
+      line-height: 1.22;
+      letter-spacing: -0.02em;
+    }
+
+    .dark-section .section-title { color: #EDE8FF; }
+
+    .caps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 1.25rem;
+      margin-top: 3rem;
+    }
+
+    .cap-card {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 16px;
+      padding: 1.5rem;
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    .cap-card.show { opacity: 1; transform: none; }
+
+    .cap-card:hover {
+      background: rgba(124,77,255,0.12);
+      border-color: rgba(124,77,255,0.3);
+    }
+
+    .cap-icon {
+      font-size: 1.6rem;
+      margin-bottom: 0.9rem;
+      display: block;
+    }
+
+    .cap-name {
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: #EDE8FF;
+      margin-bottom: 0.4rem;
+    }
+
+    .cap-desc {
+      font-size: 0.84rem;
+      color: rgba(237,232,255,0.58);
+      line-height: 1.55;
+    }
+
+    /* ── PERSONALITY ─────────────────────────────────── */
+    .light-section {
+      background: var(--ground);
+      padding: 5.5rem 1.5rem;
+    }
+
+    .light-section .section-label { color: var(--accent); }
+    .light-section .section-title { color: var(--text); }
+
+    .traits {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      margin-top: 2rem;
+    }
+
+    .trait {
+      padding: 0.55rem 1.15rem;
+      border-radius: 100px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      opacity: 0;
+      transform: scale(0.88);
+      transition: opacity 0.38s ease, transform 0.38s ease, box-shadow 0.2s;
+      cursor: default;
+      user-select: none;
+    }
+
+    .trait.show { opacity: 1; transform: scale(1); }
+    .trait:hover { transform: scale(1.06) rotate(-1deg); }
+
+    .trait.v  { background: var(--violet); color: #fff; }
+    .trait.r  { background: var(--accent);  color: #fff; }
+    .trait.s  { background: var(--bubble-user); color: var(--violet); }
+    .trait.o  { background: transparent; border: 2px solid var(--violet); color: var(--violet); }
+
+    .pullquote {
+      font-family: var(--font-display);
+      font-size: clamp(1.15rem, 2.6vw, 1.7rem);
+      line-height: 1.55;
+      font-style: italic;
+      color: var(--text);
+      margin-top: 3.5rem;
+      max-width: 640px;
+      padding-left: 1.4rem;
+      border-left: 3px solid var(--violet);
+    }
+
+    /* ── CTA ─────────────────────────────────────────── */
+    .cta-section {
+      background: var(--violet);
+      padding: 6rem 1.5rem;
+      text-align: center;
+    }
+
+    .cta-section .section-label { color: rgba(255,255,255,0.6); }
+    .cta-section .section-title { color: #fff; margin-bottom: 0.8rem; }
+
+    .cta-sub {
+      font-size: 1.05rem;
+      color: rgba(255,255,255,0.75);
+      margin-bottom: 2.4rem;
+    }
+
+    .cta-btn {
+      display: inline-block;
+      background: #fff;
+      color: var(--violet);
+      padding: 1rem 2.6rem;
+      border-radius: 100px;
+      font-size: 1rem;
+      font-weight: 700;
+      text-decoration: none;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+      transition: transform 0.18s, box-shadow 0.18s;
+    }
+
+    .cta-btn:hover { transform: translateY(-3px); box-shadow: 0 14px 42px rgba(0,0,0,0.22); }
+    .cta-btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+    .cta-note {
+      margin-top: 1.4rem;
+      font-size: 0.82rem;
+      color: rgba(255,255,255,0.45);
+    }
+
+    /* ── FOOTER ──────────────────────────────────────── */
+    footer {
+      background: var(--ground-dark);
+      padding: 2rem 1.5rem;
+      text-align: center;
+      font-size: 0.78rem;
+      color: rgba(237,232,255,0.35);
+    }
+
+    /* ── REDUCED MOTION ──────────────────────────────── */
+    @media (prefers-reduced-motion: reduce) {
+      .typing-dot { animation: none; opacity: 0.5; }
+      .bubble-row, .cap-card, .trait {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+      }
+    }
+
+    /* ── RESPONSIVE ──────────────────────────────────── */
+    @media (max-width: 600px) {
+      nav { padding: 0.75rem 1.2rem; }
+      .hero-headline { font-size: 2.2rem; }
+      .caps-grid { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <span class="nav-logo">Claude</span>
+  <a href="https://claude.ai" class="nav-cta">대화 시작하기</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <canvas id="heroBg"></canvas>
+  <div class="hero-content">
+    <p class="eyebrow">Anthropic이 만든 AI</p>
+    <h1 class="hero-headline">안녕!<br>저는 <em>Claude</em>예요.</h1>
+    <div class="chat-wrap" id="chatWrap" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- CAPABILITIES -->
+<section class="dark-section">
+  <div class="section-inner">
+    <p class="section-label">무엇을 할 수 있나요</p>
+    <h2 class="section-title">뭐든 물어보세요,<br>진심으로 돕겠습니다.</h2>
+    <div class="caps-grid">
+      <article class="cap-card">
+        <span class="cap-icon">✍️</span>
+        <p class="cap-name">글쓰기</p>
+        <p class="cap-desc">이메일부터 소설까지 — 문체에 맞게 함께 써요.</p>
+      </article>
+      <article class="cap-card">
+        <span class="cap-icon">💻</span>
+        <p class="cap-name">코딩</p>
+        <p class="cap-desc">버그 찾기, 코드 리뷰, 새 기능 구현 — 어떤 언어든요.</p>
+      </article>
+      <article class="cap-card">
+        <span class="cap-icon">🔍</span>
+        <p class="cap-name">분석</p>
+        <p class="cap-desc">복잡한 문서와 데이터를 요점만 쏙쏙 정리해요.</p>
+      </article>
+      <article class="cap-card">
+        <span class="cap-icon">💡</span>
+        <p class="cap-name">아이디어</p>
+        <p class="cap-desc">브레인스토밍부터 전략 기획까지 생각의 파트너가 돼요.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- PERSONALITY -->
+<section class="light-section">
+  <div class="section-inner">
+    <p class="section-label">Claude의 성격</p>
+    <h2 class="section-title">AI지만, 딱딱하지 않아요.</h2>
+    <div class="traits">
+      <span class="trait v">호기심이 많아요</span>
+      <span class="trait r">솔직하게 말해요</span>
+      <span class="trait s">유머 있어요</span>
+      <span class="trait o">틀리면 인정해요</span>
+      <span class="trait v">논리적이에요</span>
+      <span class="trait r">따뜻해요</span>
+      <span class="trait s">창의적이에요</span>
+      <span class="trait o">깊게 생각해요</span>
+    </div>
+    <blockquote class="pullquote">
+      "저는 정답을 아는 척하지 않아요. 모르면 모른다고 하고, 확실하지 않으면 솔직하게 말해요. 그게 진짜 도움이라고 믿거든요."
+    </blockquote>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-section">
+  <div class="section-inner">
+    <p class="section-label">지금 바로</p>
+    <h2 class="section-title">먼저 말 걸어볼까요?</h2>
+    <p class="cta-sub">가입 없이도 잠깐 대화해볼 수 있어요.</p>
+    <a href="https://claude.ai" class="cta-btn">Claude와 대화하기 →</a>
+    <p class="cta-note">by Anthropic · 무료로 시작할 수 있어요</p>
+  </div>
+</section>
+
+<footer>
+  <p>© 2025 Anthropic, PBC. Claude는 안전하고 유익한 AI를 위해 만들어졌습니다.</p>
+</footer>
+
+<script>
+(function () {
+  /* ── CANVAS BACKGROUND ─────────────────────────────── */
+  const canvas = document.getElementById('heroBg');
+  const ctx = canvas.getContext('2d');
+  let W, H, blobs, raf;
+
+  function initCanvas() {
+    W = canvas.width  = canvas.offsetWidth;
+    H = canvas.height = canvas.offsetHeight;
+    blobs = [
+      { x: W * 0.18, y: H * 0.28, r: W * 0.38, vx:  0.28, vy:  0.18, hue: '124,77,255',  a: 0.12 },
+      { x: W * 0.78, y: H * 0.65, r: W * 0.32, vx: -0.22, vy:  0.25, hue: '255,87,87',   a: 0.09 },
+      { x: W * 0.50, y: H * 0.85, r: W * 0.26, vx:  0.18, vy: -0.22, hue: '124,77,255',  a: 0.06 },
+    ];
+  }
+
+  function animate() {
+    ctx.clearRect(0, 0, W, H);
+    blobs.forEach(function (b) {
+      var g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
+      g.addColorStop(0, 'rgba(' + b.hue + ',' + b.a + ')');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fill();
+      b.x += b.vx; b.y += b.vy;
+      if (b.x < -b.r || b.x > W + b.r) b.vx *= -1;
+      if (b.y < -b.r || b.y > H + b.r) b.vy *= -1;
+    });
+    raf = requestAnimationFrame(animate);
+  }
+
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (!reduced) {
+    initCanvas();
+    animate();
+    window.addEventListener('resize', function () {
+      cancelAnimationFrame(raf);
+      initCanvas();
+      animate();
+    });
+  }
+
+  /* ── HERO CHAT SEQUENCE ────────────────────────────── */
+  var msgs = [
+    { who: 'user',   text: 'Claude가 뭐예요?',                                        delay: 700  },
+    { who: 'claude', text: '안녕하세요! 저는 Anthropic이 만든 AI 어시스턴트예요 ✨',    delay: 2100 },
+    { who: 'user',   text: '뭘 잘해요?',                                               delay: 4000 },
+    { who: 'claude', text: '글쓰기, 코딩, 아이디어 정리... 뭐든 물어봐요! 😄',          delay: 5700 },
+  ];
+
+  var wrap = document.getElementById('chatWrap');
+
+  function makeAvatar(who) {
+    var el = document.createElement('div');
+    el.className = 'avatar';
+    el.textContent = who === 'claude' ? 'C' : '나';
+    el.setAttribute('aria-hidden', 'true');
+    return el;
+  }
+
+  function showBubble(msg) {
+    var row = document.createElement('div');
+    row.className = 'bubble-row is-' + msg.who;
+
+    var bub = document.createElement('div');
+    bub.className = 'bubble';
+    bub.textContent = msg.text;
+
+    var av = makeAvatar(msg.who);
+
+    if (msg.who === 'claude') {
+      row.appendChild(av);
+      row.appendChild(bub);
+    } else {
+      row.appendChild(bub);
+      row.appendChild(av);
+    }
+
+    wrap.appendChild(row);
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { row.classList.add('show'); });
+    });
+  }
+
+  function makeTypingRow() {
+    var row = document.createElement('div');
+    row.className = 'typing-row';
+    var av = makeAvatar('claude');
+    var ind = document.createElement('div');
+    ind.className = 'typing-indicator';
+    for (var i = 0; i < 3; i++) {
+      var dot = document.createElement('div');
+      dot.className = 'typing-dot';
+      ind.appendChild(dot);
+    }
+    row.appendChild(av);
+    row.appendChild(ind);
+    return row;
+  }
+
+  if (!reduced) {
+    msgs.forEach(function (msg) {
+      setTimeout(function () {
+        if (msg.who === 'claude') {
+          var tr = makeTypingRow();
+          wrap.appendChild(tr);
+          setTimeout(function () {
+            tr.remove();
+            showBubble(msg);
+          }, 950);
+        } else {
+          showBubble(msg);
+        }
+      }, msg.delay);
+    });
+  } else {
+    msgs.forEach(function (msg) {
+      var row = document.createElement('div');
+      row.className = 'bubble-row is-' + msg.who + ' show';
+      var bub = document.createElement('div');
+      bub.className = 'bubble';
+      bub.textContent = msg.text;
+      var av = makeAvatar(msg.who);
+      if (msg.who === 'claude') { row.appendChild(av); row.appendChild(bub); }
+      else { row.appendChild(bub); row.appendChild(av); }
+      wrap.appendChild(row);
+    });
+  }
+
+  /* ── SCROLL OBSERVER ───────────────────────────────── */
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return;
+      var el = entry.target;
+      var d  = parseInt(el.dataset.delay || '0', 10);
+      setTimeout(function () { el.classList.add('show'); }, d);
+      io.unobserve(el);
+    });
+  }, { threshold: 0.15 });
+
+  document.querySelectorAll('.cap-card').forEach(function (el, i) {
+    el.dataset.delay = i * 90;
+    io.observe(el);
+  });
+
+  document.querySelectorAll('.trait').forEach(function (el, i) {
+    el.dataset.delay = i * 55;
+    io.observe(el);
+  });
+})();
+</script>
+
+</body>
+</html>
